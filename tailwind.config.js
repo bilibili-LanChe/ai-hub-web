@@ -5,15 +5,14 @@ export default {
   theme: {
     extend: {
       colors: {
-        // 主色调
         primary: '#7c6af7',
-        // 深色背景色系
+        teal:    '#14b8a6',
         dark: {
-          bg:      '#0f0f1a',
-          sidebar: '#16162a',
-          card:    '#1e1e35',
-          hover:   '#252542',
-          border:  '#2e2e50',
+          bg:      '#111111',
+          sidebar: '#111111',
+          card:    '#1c1c1c',
+          hover:   '#1f1f1f',
+          border:  '#282828',
         }
       }
     }

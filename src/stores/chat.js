@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { chatApi } from '@/api/chat'
 
 export const useChatStore = defineStore('chat', () => {
@@ -8,6 +8,18 @@ export const useChatStore = defineStore('chat', () => {
   const messages          = ref([])   // 当前会话的消息列表
   const loading           = ref(false)
   const streamingContent  = ref('')   // 流式输出中的临时内容
+  const selectedModel     = ref('deepseek-chat') // 当前选中的模型
+
+  // 按模型 ID 分组的会话列表
+  const conversationsByModel = computed(() => {
+    const groups = {}
+    conversations.value.forEach(conv => {
+      const key = conv.model || 'deepseek-chat'
+      if (!groups[key]) groups[key] = []
+      groups[key].push(conv)
+    })
+    return groups
+  })
 
   // 加载会话列表
   async function loadConversations() {
@@ -22,6 +34,8 @@ export const useChatStore = defineStore('chat', () => {
     const res = await chatApi.getConversation(id)
     if (res.code === 200) {
       messages.value = res.data.messages || []
+      // 同步当前模型到该会话使用的模型
+      if (res.data.model) selectedModel.value = res.data.model
     }
   }
 
@@ -33,6 +47,13 @@ export const useChatStore = defineStore('chat', () => {
       currentId.value = null
       messages.value = []
     }
+  }
+
+  // 设置当前模型，并清空会话进入新建状态
+  function selectModel(modelId) {
+    selectedModel.value = modelId
+    currentId.value = null
+    messages.value = []
   }
 
   // 发送消息（流式）
@@ -88,7 +109,7 @@ export const useChatStore = defineStore('chat', () => {
 
   return {
     conversations, currentId, messages,
-    loading, streamingContent,
-    loadConversations, switchConversation, deleteConversation, sendMessage
+    loading, streamingContent, selectedModel, conversationsByModel,
+    loadConversations, switchConversation, deleteConversation, sendMessage, selectModel
   }
 })

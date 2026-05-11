@@ -1,68 +1,101 @@
 <template>
-  <div class="border-t border-dark-border bg-dark-bg p-4">
-    <!-- 模型选择 -->
-    <div class="flex items-center gap-2 mb-3">
-      <n-select v-model:value="selectedModel" :options="modelOptions"
-        size="small" style="width: 180px"
-        :consistent-menu-width="false" />
-      <span class="text-xs text-slate-500">按 Enter 发送，Shift+Enter 换行</span>
+  <div class="px-6 pb-5 pt-3">
+    <!-- 输入框容器：圆角大框 -->
+    <div class="flex items-end gap-3 bg-[#1a1a1a] border border-[#2a2a2a]
+                rounded-2xl px-4 py-3.5 hover:border-[#333] transition-colors">
+
+      <!-- 左：附件 + 图片图标 -->
+      <div class="flex items-center gap-0.5 shrink-0 mb-0.5">
+        <button class="w-8 h-8 flex items-center justify-center rounded-lg
+                       text-[#555] hover:text-[#999] hover:bg-[#252525] transition-colors">
+          <n-icon size="17"><AttachOutline /></n-icon>
+        </button>
+        <button class="w-8 h-8 flex items-center justify-center rounded-lg
+                       text-[#555] hover:text-[#999] hover:bg-[#252525] transition-colors">
+          <n-icon size="17"><ImageOutline /></n-icon>
+        </button>
+      </div>
+
+      <!-- 中：文本输入 -->
+      <textarea
+        ref="textareaRef"
+        v-model="inputText"
+        :placeholder="`发送消息给 ${currentModelName}...`"
+        :disabled="chatStore.loading"
+        rows="1"
+        @keydown="handleKeydown"
+        @input="autoResize"
+        class="flex-1 bg-transparent resize-none outline-none text-[14px]
+               text-[#ddd] placeholder-[#444] leading-relaxed
+               min-h-[24px] max-h-[160px] py-0"
+      />
+
+      <!-- 右：语音 + 发送 -->
+      <div class="flex items-center gap-2 shrink-0 mb-0.5">
+        <button class="w-8 h-8 flex items-center justify-center rounded-lg
+                       text-[#555] hover:text-[#999] hover:bg-[#252525] transition-colors">
+          <n-icon size="17"><MicOutline /></n-icon>
+        </button>
+        <!-- 发送按钮：有内容时紫色，否则深灰 -->
+        <button
+          @click="handleSend"
+          :disabled="!inputText.trim() || chatStore.loading"
+          :class="['w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200',
+                   inputText.trim() && !chatStore.loading
+                     ? 'bg-primary hover:bg-primary/85 text-white shadow-lg shadow-primary/25'
+                     : 'bg-[#252525] text-[#555] cursor-not-allowed']">
+          <n-icon size="15"><ArrowUpOutline /></n-icon>
+        </button>
+      </div>
     </div>
 
-    <!-- 输入区域 -->
-    <div class="flex gap-2 items-end">
-      <n-input
-        v-model:value="inputText"
-        type="textarea"
-        :autosize="{ minRows: 1, maxRows: 6 }"
-        placeholder="输入消息..."
-        :disabled="chatStore.loading"
-        @keydown="handleKeydown"
-        class="flex-1 rounded-xl text-sm"
-      />
-      <n-button
-        type="primary"
-        :loading="chatStore.loading"
-        :disabled="!inputText.trim()"
-        @click="handleSend"
-        class="h-10 w-10 rounded-xl shrink-0"
-        circle>
-        <template #icon>
-          <n-icon><SendOutline /></n-icon>
-        </template>
-      </n-button>
-    </div>
+    <!-- 底部免责说明 -->
+    <p class="text-center text-[11.5px] text-[#3a3a3a] mt-2.5">
+      AI 可能会犯错，请核实重要信息。
+    </p>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { SendOutline } from '@vicons/ionicons5'
+import { ref, computed, nextTick } from 'vue'
+import { AttachOutline, ImageOutline, MicOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import { useChatStore } from '@/stores/chat'
+import { findModel } from '@/config/providers'
 
-const chatStore    = useChatStore()
-const inputText    = ref('')
-const selectedModel = ref('deepseek-chat')
+const chatStore   = useChatStore()
+const inputText   = ref('')
+const textareaRef = ref(null)
 
-const modelOptions = [
-  { label: 'DeepSeek Chat',   value: 'deepseek-chat' },
-  { label: 'DeepSeek R1',     value: 'deepseek-r1' },
-  { label: 'GPT-4o',          value: 'gpt-4o' },
-  { label: 'GPT-4o Mini',     value: 'gpt-4o-mini' },
-  { label: '豆包 Pro',         value: 'doubao-pro' },
-]
+const currentModelName = computed(() => {
+  const m = findModel(chatStore.selectedModel)
+  return m ? m.name : chatStore.selectedModel
+})
 
 async function handleSend() {
   const text = inputText.value.trim()
   if (!text || chatStore.loading) return
   inputText.value = ''
-  await chatStore.sendMessage(selectedModel.value, text)
+  await nextTick()
+  resetResize()
+  await chatStore.sendMessage(chatStore.selectedModel, text)
 }
 
-// Enter 发送，Shift+Enter 换行
 function handleKeydown(e) {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
     handleSend()
   }
+}
+
+function autoResize() {
+  const el = textareaRef.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px'
+}
+
+function resetResize() {
+  const el = textareaRef.value
+  if (el) el.style.height = 'auto'
 }
 </script>
